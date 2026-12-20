@@ -1,0 +1,1334 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0e1014">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="アルバム">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>マイアルバム</title>
+<style>
+:root{--bg:#0e1014;--bg2:#171a21;--bg3:#222733;--fg:#f2f4f8;--fg2:#9aa3b2;--acc:#5b8cff;--danger:#ff5d6c;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);padding-left:var(--sal);padding-right:var(--sar)}
+.screen[hidden],.bar[hidden],[hidden]{display:none!important}
+.bar{display:flex;align-items:center;gap:4px;min-height:calc(52px + var(--sat));padding:var(--sat) 6px 0;background:rgba(14,16,20,.96);border-bottom:1px solid #1d212b;flex:none}
+.bar h1{flex:1;margin:0;font-size:18px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.bar h1 small{display:block;font-size:11px;font-weight:400;color:var(--fg2)}
+.bar .tb{min-width:44px;height:44px;padding:0 10px;border-radius:12px;font-size:15px;color:var(--acc);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.bar .tb:active{background:var(--bg3)}
+.bar .tb.on{background:var(--acc);color:#fff}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;position:relative}
+.pad-b{height:calc(90px + var(--sab))}
+.fgrid,.igrid{position:relative}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:14px}
+.fcard{position:relative;border-radius:14px;background:var(--bg2);overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.fcard .cover{aspect-ratio:1;background:var(--bg3) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:42px;color:#4a5263;position:relative}
+.fcard .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.fcard .meta{padding:9px 11px 11px}
+.fcard .nm{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcard .ct{font-size:12px;color:var(--fg2);margin-top:2px}
+.fcard .ctl{display:none;gap:2px;padding:0 6px 8px;justify-content:space-between}
+.editing .fcard .ctl{display:flex}
+.fcard .ctl button{flex:1;height:38px;border-radius:10px;background:var(--bg3);font-size:16px}
+.fcard .ctl button.del{color:var(--danger)}
+.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
+@media (min-width:600px){.igrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+.cell{position:relative;aspect-ratio:1;background:var(--bg2);overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+.cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.cell .bd{display:none;position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff}
+.selmode .cell .bd{display:flex}
+.cell.sel{outline:3px solid var(--acc);outline-offset:-3px}
+.cell.sel img{opacity:.7}
+.cell.sel .bd{background:var(--acc);border-color:var(--acc)}
+.cell .no{position:absolute;left:4px;bottom:3px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;display:none}
+.selmode .cell .no{display:block}
+.dragging-src{opacity:.25}
+.ghost{position:fixed;z-index:90;pointer-events:none;transform:scale(1.07);box-shadow:0 10px 30px rgba(0,0,0,.6);border-radius:8px;opacity:.95;margin:0}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--fg2);padding:60px 30px;line-height:1.7;font-size:15px}
+.empty b{font-size:46px;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 20px;border-radius:24px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;position:relative;overflow:hidden;cursor:pointer}
+.btn:active{filter:brightness(.85)}
+.btn.sub{background:var(--bg3);color:var(--fg)}
+.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--sab));z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.5);min-height:52px;padding:0 26px}
+.tools{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;background:rgba(23,26,33,.97);border-top:1px solid #272c38;padding:6px calc(4px + var(--sar)) calc(6px + var(--sab)) calc(4px + var(--sal));transform:translateY(110%);transition:transform .2s}
+.selmode .tools{transform:none}
+.tools button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;font-size:11px;color:var(--fg)}
+.tools button i{font-style:normal;font-size:20px;line-height:24px}
+.tools button:active{background:var(--bg3)}
+.tools button:disabled{opacity:.35}
+.tools button.danger{color:var(--danger)}
+.modal-bg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:calc(24px + var(--sat)) calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));animation:fade .15s}
+.modal-bg.sheetbg{align-items:flex-end;padding:0}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{width:100%;max-width:360px;background:var(--bg2);border-radius:18px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.modal h3{margin:0 0 8px;font-size:17px}
+.modal p{margin:0 0 14px;color:var(--fg2);font-size:14px;line-height:1.6;white-space:pre-wrap}
+.modal input[type=text]{width:100%;height:46px;border-radius:12px;border:1px solid #333a49;background:var(--bg);color:var(--fg);padding:0 14px;font-size:16px;margin-bottom:14px;outline:none}
+.modal input[type=text]:focus{border-color:var(--acc)}
+.modal .row{display:flex;gap:10px}
+.modal .row button{flex:1;height:46px;border-radius:12px;background:var(--bg3);font-weight:600;font-size:15px}
+.modal .row button.ok{background:var(--acc);color:#fff}
+.modal .row button.ok.danger{background:var(--danger)}
+.sheet{width:100%;max-width:520px;background:var(--bg2);border-radius:18px 18px 0 0;padding:14px calc(12px + var(--sar)) calc(14px + var(--sab)) calc(12px + var(--sal));max-height:80vh;overflow-y:auto;animation:up .2s}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{margin:4px 8px 10px;font-size:14px;color:var(--fg2);font-weight:600}
+.sheet button{display:flex;width:100%;align-items:center;gap:12px;min-height:52px;padding:0 12px;border-radius:12px;font-size:16px;text-align:left}
+.sheet button:active{background:var(--bg3)}
+.sheet button.danger{color:var(--danger)}
+.sheet button small{margin-left:auto;color:var(--fg2);font-size:13px}
+.sheet button.cancel{justify-content:center;background:var(--bg3);margin-top:8px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(86px + var(--sab));transform:translateX(-50%);z-index:300;background:#2b3140;color:#fff;padding:10px 18px;border-radius:22px;font-size:14px;max-width:86vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5);animation:fade .15s}
+.busy{position:fixed;inset:0;z-index:250;background:rgba(0,0,0,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:16px}
+.busy .pb{width:200px;height:6px;border-radius:3px;background:#2b3140;overflow:hidden}
+.busy .pb i{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
+/* viewer */
+#viewer{position:fixed;inset:0;z-index:100;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#viewer[hidden]{display:none}
+#vbg{position:absolute;inset:0;background:#000}
+#stage{position:absolute;inset:0;touch-action:none;overflow:hidden}
+.slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;will-change:transform}
+.slide img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;will-change:transform;transform-origin:50% 50%}
+.vtop,.vbot{position:absolute;left:0;right:0;z-index:5;display:flex;align-items:center;gap:6px;padding-left:calc(8px + var(--sal));padding-right:calc(8px + var(--sar));transition:opacity .2s;pointer-events:auto}
+.vtop{top:0;padding-top:calc(6px + var(--sat));padding-bottom:20px;background:linear-gradient(#000c,#0000)}
+.vbot{bottom:0;padding-bottom:calc(8px + var(--sab));padding-top:24px;background:linear-gradient(#0000,#000c);justify-content:center}
+.hideui .vtop,.hideui .vbot{opacity:0;pointer-events:none}
+.vtop button,.vbot button{height:44px;min-width:44px;padding:0 12px;border-radius:22px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.vtop button:active,.vbot button:active{background:rgba(255,255,255,.3)}
+#vpos{flex:1;text-align:center;font-weight:700;font-size:16px;text-shadow:0 1px 4px #000}
+#vname{color:#ddd;font-size:12px;text-align:center;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+#vbot2{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+#vctl{display:flex;align-items:center;gap:8px;width:100%;max-width:640px}
+#vctl[hidden]{display:none}
+#vSeek{flex:1;accent-color:#fff;height:28px}
+#vTime{font-size:12px;color:#eee;min-width:84px;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+.slide video.vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:transparent}
+.slide .pbadge{display:none;position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:26px;align-items:center;justify-content:center;pointer-events:none;padding-left:4px}
+.slide.isvid .pbadge{display:flex}
+.slide.isvid.playing .pbadge,.slide.playing img{visibility:hidden}
+.cell .vb{position:absolute;right:4px;bottom:3px;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 5px;pointer-events:none}
+.selmode .cell .vb{right:auto;left:auto;right:4px}
+</style>
+</head>
+<body>
+
+<!-- ホーム: アルバム一覧 -->
+<section class="screen" id="home">
+  <div class="bar">
+    <button class="tb" id="hEdit">編集</button>
+    <h1>マイアルバム</h1>
+    <button class="tb" id="hAdd" aria-label="アルバムを作成">＋ 新規</button>
+    <button class="tb" id="hZip" aria-label="ZIPを解凍して新しいアルバムを作る">ZIP解凍</button>
+    <button class="tb" id="hMenu" aria-label="メニュー">⋯</button>
+  </div>
+  <div class="scroll" id="hScroll">
+    <div id="fgrid" class="fgrid"></div>
+    <div id="hEmpty" class="empty" hidden>
+      <b>🗂️</b>
+      まだアルバムがありません。<br>アルバムを作って、画像を追加しましょう。
+      <button class="btn" id="hEmptyAdd">＋ アルバムを作る</button>
+      <button class="btn" id="hEmptyZip">ZIP解凍でアルバムを作る</button>
+    </div>
+    <div class="pad-b"></div>
+  </div>
+</section>
+
+<!-- フォルダ: 画像グリッド -->
+<section class="screen" id="folder" hidden>
+  <div class="bar">
+    <button class="tb" id="fBack">‹ 戻る</button>
+    <h1 id="fTitle"></h1>
+    <button class="tb" id="fPlay" aria-label="最初から表示">▶</button>
+    <button class="tb" id="fSel">選択</button>
+    <button class="tb" id="fMenu" aria-label="メニュー">⋯</button>
+  </div>
+  <div class="bar" id="selBar" hidden>
+    <button class="tb" id="sCancel">完了</button>
+    <h1 id="sTitle">選択してください</h1>
+    <button class="tb" id="sAll">全選択</button>
+  </div>
+  <div class="scroll" id="iScroll">
+    <div id="igrid" class="igrid"></div>
+    <div id="iEmpty" class="empty" hidden>
+      <b>🖼️</b>
+      このアルバムにはまだ画像・動画がありません。
+      <label class="btn">＋ 画像を追加<input type="file" accept="image/*,video/*" multiple class="addInput"></label>
+    </div>
+    <div class="pad-b"></div>
+  </div>
+  <label class="btn fab" id="fFab">＋ 画像を追加<input type="file" accept="image/*,video/*" multiple class="addInput"></label>
+  <div class="tools" id="tools">
+    <button id="tTop"><i>⤒</i>先頭へ</button>
+    <button id="tUp"><i>↑</i>前へ</button>
+    <button id="tDown"><i>↓</i>後ろへ</button>
+    <button id="tEnd"><i>⤓</i>末尾へ</button>
+    <button id="tMove"><i>📁</i>移動</button>
+    <button id="tDel" class="danger"><i>🗑</i>削除</button>
+  </div>
+</section>
+
+<!-- ビューア -->
+<div id="viewer" hidden>
+  <div id="vbg"></div>
+  <div id="stage"></div>
+  <div class="vtop">
+    <button id="vClose" aria-label="閉じる">✕ 閉じる</button>
+    <div id="vpos">1 / 1</div>
+    <button id="vMore" aria-label="メニュー">⋯</button>
+  </div>
+  <div class="vbot"><div id="vbot2">
+    <div id="vctl" hidden>
+      <button id="vPlayBtn" aria-label="再生">▶</button>
+      <input type="range" id="vSeek" min="0" max="1000" value="0" aria-label="再生位置">
+      <span id="vTime">0:00 / 0:00</span>
+      <button id="vMute" aria-label="消音">🔊</button>
+    </div>
+    <div id="vname"></div></div></div>
+</div>
+
+<input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+
+<script>
+'use strict';
+/* ================= util ================= */
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const collator=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
+const fmtSize=b=>b>1073741824?(b/1073741824).toFixed(2)+' GB':b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const fmtDur=ms=>{const s=Math.max(0,Math.round((ms||0)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+let toastT;
+function toast(msg,ms=2200){document.querySelectorAll('.toast').forEach(e=>e.remove());const t=el('div','toast');t.textContent=msg;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),ms)}
+function dialog({title,message,input,value='',ok='OK',cancel='キャンセル',danger=false,single=false}){
+  return new Promise(res=>{
+    const bg=el('div','modal-bg'),m=el('div','modal');bg.appendChild(m);
+    const h=el('h3');h.textContent=title;m.appendChild(h);
+    if(message){const p=el('p');p.textContent=message;m.appendChild(p)}
+    let inp=null;
+    if(input){inp=el('input');inp.type='text';inp.value=value;inp.placeholder=input;inp.maxLength=60;inp.setAttribute('aria-label',input);m.appendChild(inp)}
+    const row=el('div','row');m.appendChild(row);
+    const done=v=>{bg.remove();res(v)};
+    if(!single){const c=el('button');c.textContent=cancel;c.onclick=()=>done(null);row.appendChild(c)}
+    const o=el('button','ok'+(danger?' danger':''));o.textContent=ok;
+    o.onclick=()=>{if(inp){const v=inp.value.trim();if(!v){inp.focus();return}done(v)}else done(true)};
+    row.appendChild(o);
+    bg.addEventListener('pointerdown',e=>{if(e.target===bg&&!single)done(null)});
+    if(inp)inp.addEventListener('keydown',e=>{if(e.key==='Enter')o.click()});
+    document.body.appendChild(bg);
+    if(inp){inp.focus();inp.select()}
+  });
+}
+function sheet(title,items){
+  return new Promise(res=>{
+    const bg=el('div','modal-bg sheetbg'),s=el('div','sheet');bg.appendChild(s);
+    if(title){const h=el('h3');h.textContent=title;s.appendChild(h)}
+    const close=v=>{bg.remove();res(v)};
+    for(const it of items){
+      const b=el('button',it.danger?'danger':'');
+      const sp=el('span');sp.textContent=it.label;b.appendChild(sp);
+      if(it.sub){const sm=el('small');sm.textContent=it.sub;b.appendChild(sm)}
+      b.onclick=()=>{bg.remove();try{it.fn&&it.fn()}finally{res(it.value)}};
+      s.appendChild(b);
+    }
+    const c=el('button','cancel');c.textContent='キャンセル';c.onclick=()=>close(undefined);s.appendChild(c);
+    bg.addEventListener('pointerdown',e=>{if(e.target===bg)close(undefined)});
+    document.body.appendChild(bg);
+  });
+}
+function busy(text){
+  const b=el('div','busy');const t=el('div');t.textContent=text;const pb=el('div','pb');const i=el('i');pb.appendChild(i);b.append(t,pb);document.body.appendChild(b);
+  return {set(txt,frac){t.textContent=txt;if(frac!=null)i.style.width=Math.round(clamp(frac,0,1)*100)+'%'},close(){b.remove()}};
+}
+
+/* ================= 実行環境 ================= */
+// Android アプリ: 本体はアプリ専用領域のファイル（/media/…）、サムネは /thumbs/…。DB はメタ情報のみ
+const NB=(window.AndroidBridge&&typeof window.AndroidBridge.pickAndImport==='function')?window.AndroidBridge:null;
+const MEDIA_BASE=NB&&NB.mediaBase?NB.mediaBase():'/';
+const isVideo=m=>!!m&&m.kind==='video';
+
+/* ================= IndexedDB（メタ情報 / Web版は本体も） ================= */
+let db;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open('album-viewer',1);
+    r.onupgradeneeded=()=>{
+      const d=r.result;
+      d.createObjectStore('folders',{keyPath:'id'});
+      const im=d.createObjectStore('images',{keyPath:'id'});im.createIndex('folderId','folderId');
+      d.createObjectStore('thumbs',{keyPath:'id'});
+      d.createObjectStore('blobs',{keyPath:'id'});
+    };
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+  });
+}
+const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const txd=t=>new Promise((res,rej)=>{t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('tx aborted'))});
+const dbAll=(s)=>rq(db.transaction(s).objectStore(s).getAll());
+const dbGet=(s,k)=>rq(db.transaction(s).objectStore(s).get(k));
+async function foldersSorted(){return (await dbAll('folders')).sort((a,b)=>a.order-b.order)}
+async function imagesOf(fid){return (await rq(db.transaction('images').objectStore('images').index('folderId').getAll(fid))).sort((a,b)=>a.order-b.order)}
+async function putFolders(list){const t=db.transaction('folders','readwrite');list.forEach(f=>t.objectStore('folders').put(f));return txd(t)}
+async function putImages(list){const t=db.transaction('images','readwrite');list.forEach(f=>t.objectStore('images').put(f));return txd(t)}
+async function renumber(list){const ch=[];list.forEach((m,i)=>{if(m.order!==i){m.order=i;ch.push(m)}});if(ch.length)await putImages(ch)}
+async function deleteImages(ids){
+  const metas=await Promise.all(ids.map(id=>dbGet('images',id)));
+  const t=db.transaction(['images','thumbs','blobs'],'readwrite');
+  for(const id of ids){t.objectStore('images').delete(id);t.objectStore('thumbs').delete(id);t.objectStore('blobs').delete(id)}
+  await txd(t);ids.forEach(id=>{revoke(TU,id);revoke(FU,id)});
+  const files=metas.filter(m=>m&&m.store==='file').map(m=>({id:m.id,file:m.file}));
+  if(NB&&files.length){try{NB.deleteMedia(JSON.stringify(files))}catch(e){console.warn(e)}}   // 端末上のファイルも削除
+}
+const TU=new Map(),FU=new Map();
+function revoke(m,id){const u=m.get(id);if(u){URL.revokeObjectURL(u);m.delete(id)}}
+function clearMap(m){m.forEach(u=>URL.revokeObjectURL(u));m.clear()}
+async function thumbUrl(m){
+  if(!m)return '';
+  if(m.store==='file')return MEDIA_BASE+'thumbs/'+encodeURIComponent(m.id)+'.jpg';
+  if(TU.has(m.id))return TU.get(m.id);
+  const r=await dbGet('thumbs',m.id);if(!r)return '';
+  const u=URL.createObjectURL(r.blob);TU.set(m.id,u);return u;
+}
+async function fullUrl(m){
+  if(!m)return '';
+  if(m.store==='file')return MEDIA_BASE+'media/'+encodeURIComponent(m.file);
+  if(FU.has(m.id))return FU.get(m.id);
+  const r=await dbGet('blobs',m.id);if(!r)return '';
+  const u=URL.createObjectURL(r.blob);FU.set(m.id,u);return u;
+}
+
+/* ================= 取り込み（Web版: ブラウザ内で処理） ================= */
+async function makeThumb(blob){
+  const url=URL.createObjectURL(blob);
+  try{
+    const img=new Image();img.decoding='async';img.src=url;await img.decode();
+    const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw new Error('size');
+    const s=Math.min(1,360/Math.max(w,h));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+    const x=c.getContext('2d');x.fillStyle='#222733';x.fillRect(0,0,c.width,c.height);
+    x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+    const tb=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+    if(!tb)throw new Error('toBlob');
+    c.width=c.height=0;
+    return {thumb:tb,w,h,duration:0};
+  }finally{URL.revokeObjectURL(url)}
+}
+async function makeVideoThumb(blob){
+  const url=URL.createObjectURL(blob);
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+  try{
+    await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error('video'));setTimeout(()=>rej(new Error('video')),20000);v.src=url});
+    const w=v.videoWidth,h=v.videoHeight;if(!w||!h)throw new Error('video');
+    const dur=isFinite(v.duration)?v.duration:0;
+    const t=Math.min(1,dur/3);
+    if(t>0)await new Promise(res=>{v.onseeked=res;setTimeout(res,4000);v.currentTime=t});
+    const s=Math.min(1,360/Math.max(w,h));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    const tb=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+    if(!tb)throw new Error('video');
+    return {thumb:tb,w,h,duration:Math.round(dur*1000)};
+  }finally{v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(url)}
+}
+const IMG_EXT=/\.(jpe?g|jfif|png|gif|webp|avif|bmp|heic|heif|tiff?)$/i;
+const VID_EXT=/\.(mp4|m4v|mov|webm|3gp|3g2|mkv)$/i;
+/* 種類が空/不明なファイル(一部のギャラリーアプリ)でも、先頭バイトで判定する */
+async function sniffType(blob){
+  try{
+    const u=new Uint8Array(await blob.slice(0,32).arrayBuffer());
+    const s=String.fromCharCode.apply(null,u);
+    if(u[0]===0xFF&&u[1]===0xD8)return 'image/jpeg';
+    if(s.startsWith('\x89PNG'))return 'image/png';
+    if(s.startsWith('GIF8'))return 'image/gif';
+    if(s.startsWith('RIFF')&&s.slice(8,12)==='WEBP')return 'image/webp';
+    if(s.startsWith('BM'))return 'image/bmp';
+    if(u[0]===0x1A&&u[1]===0x45&&u[2]===0xDF&&u[3]===0xA3)return 'video/webm';
+    if(s.slice(4,8)==='ftyp'){const b=s.slice(8,12);
+      if(/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)/.test(b))return 'image/heic';
+      if(b==='avif'||b==='avis')return 'image/avif';
+      if(b.startsWith('qt'))return 'video/quicktime';
+      if(b.startsWith('3g'))return 'video/3gpp';
+      return 'video/mp4'}
+  }catch(e){}
+  return '';
+}
+const FAIL_TEXT={
+  heic:'HEIC/HEIF形式（この端末では表示できません。JPEGやPNGで保存・共有してください）',
+  decode:'画像として読み込めませんでした',
+  video:'この動画は読み込めませんでした（形式に未対応の可能性）',
+  empty:'ファイルの中身を読み取れませんでした',
+  notimage:'画像・動画ファイルではありません',
+  notmedia:'画像・動画ファイルではありません',
+  space:'端末の空き容量が足りません',
+  read:'ファイルの読み取りに失敗しました'
+};
+async function showImportResult(ok,fails){
+  if(fails.length){
+    const by={};fails.forEach(f=>(by[f.why]=by[f.why]||[]).push(f.name));
+    const lines=Object.keys(by).map(k=>`・${FAIL_TEXT[k]||FAIL_TEXT.read}：${by[k].length}件\n   ${by[k].slice(0,3).join(', ')}${by[k].length>3?' ほか':''}`);
+    await dialog({title:ok?`${ok}件を追加しました`:'追加できませんでした',message:`追加できなかったファイル ${fails.length}件\n`+lines.join('\n'),ok:'OK',single:true});
+  }else if(ok)toast(`${ok}件を追加しました`,3000);
+}
+/* Web版の取り込み。srcs: File の配列。1件ずつ処理 */
+async function addFiles(srcs,folderId){
+  srcs=[...srcs];
+  if(!srcs.length){toast('ファイルを取得できませんでした。もう一度お試しください',3500);return}
+  const b=busy('読み込み中…');
+  let ok=0;const fails=[];
+  try{
+    const existing=await imagesOf(folderId);let order=existing.length;
+    const n=srcs.length;
+    for(let i=0;i<n;i++){
+      b.set(`読み込み中… ${i+1} / ${n}`,i/n);
+      const f=srcs[i];let name=(f&&f.name)||('ファイル'+(i+1));
+      try{
+        if(!f||!f.size)throw new Error('empty');
+        const sn=await sniffType(f);
+        let type=f.type&&/^(image|video)\//.test(f.type)?f.type:sn;
+        if(!type&&IMG_EXT.test(name))type='image/'+name.split('.').pop().toLowerCase().replace('jpg','jpeg');
+        if(!type&&VID_EXT.test(name))type='video/mp4';
+        if(!type)throw new Error('notimage');
+        const video=type.startsWith('video/');
+        const heic=!video&&(/hei[cf]/i.test(type+' '+sn)||/\.hei[cf]$/i.test(name));
+        let r;
+        try{r=video?await makeVideoThumb(f):await makeThumb(f)}catch(e){throw new Error(video?'video':heic?'heic':'decode')}
+        const data=await f.arrayBuffer();
+        const id=uid()+i;
+        const t=db.transaction(['images','thumbs','blobs'],'readwrite');
+        t.objectStore('images').put({id,folderId,order:order++,name,type,kind:video?'video':'image',store:'idb',w:r.w,h:r.h,duration:r.duration||0,size:f.size,added:Date.now(),taken:f.lastModified||Date.now()});
+        t.objectStore('thumbs').put({id,blob:r.thumb});
+        t.objectStore('blobs').put({id,blob:new Blob([data],{type})});
+        await txd(t);ok++;
+      }catch(e){console.warn('import fail',name,e);fails.push({name,why:FAIL_TEXT[e.message]?e.message:'read'})}
+    }
+  }catch(e){console.error(e);fails.push({name:'(全体)',why:'read'})}
+  finally{b.close()}
+  if(S.folder&&S.folder.id===folderId)await loadFolder(folderId,true);else await renderHome();
+  persistRequest();
+  await showImportResult(ok,fails);
+}
+function persistRequest(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
+
+/* ================= 取り込み（Androidアプリ: ネイティブでファイルへ直接コピー） ================= */
+let IMP=null;   // 表示中の進捗 {token,busy}
+function nativeAddMedia(kind){
+  if(!NB||!S.folder)return;
+  const token='imp_'+uid();
+  try{NB.pickAndImport(kind,token,S.folder.id)}catch(e){toast('ピッカーを開けませんでした',3000)}
+}
+window.__nativeImportStart=function(token,n){
+  if(IMP)IMP.busy.close();
+  IMP={token,n,busy:busy(n>0?`読み込み中… 0 / ${n}`:n<0?'解凍中…':'バックアップを読み込み中…')};
+};
+window.__nativeImportProgress=function(token,i,n,frac){
+  if(!IMP||IMP.token!==token)return;
+  IMP.busy.set(IMP.n>0?`読み込み中… ${i+1} / ${n}`:IMP.n<0?`解凍中… ${Math.min(i+1,n)} / ${n}`:`バックアップを読み込み中… ${Math.round(frac*100)}%`,IMP.n<0?(n?i/n:0):(i+frac)/Math.max(1,n));
+};
+window.__nativeImportCancel=function(token){if(IMP&&IMP.token===token){IMP.busy.close();IMP=null}};
+let applyChain=Promise.resolve();
+window.__nativeImportDone=function(res){applyChain=applyChain.then(()=>applyPending(res,true)).catch(e=>{console.error(e);toast('取り込み結果の保存に失敗しました: '+e.message,4000)})};
+/* ネイティブの取り込み結果を DB に反映（同じ結果を2回反映しても重複しない）→ ack */
+async function applyPending(res,interactive){
+  if(IMP&&IMP.token===res.token){IMP.busy.close();IMP=null}
+  const fails=[...(res.fails||[])];let ok=0;
+  if(res.error){
+    NB.ackImport(res.token);
+    if(res.kind==='archive'){toast('解凍できませんでした（'+(ARC_ERR[res.error]||res.error)+'）',4500);return}
+
+    toast(res.error==='notbackup'?'このアプリのバックアップZIPではありません':'読み込みに失敗しました（'+(FAIL_TEXT[res.error]||res.error)+'）',4500);
+    return;
+  }
+  const items=res.items||[];
+  const rec=(it,folderId,order)=>({id:it.id,folderId,order,name:it.name,type:it.mime,kind:it.kind,store:'file',file:it.file,
+    w:it.w,h:it.h,duration:it.duration||0,size:it.size,taken:it.taken||Date.now(),added:it.added||Date.now()});
+  const exists=async id=>!!(await dbGet('images',id));
+  const recs=[];
+  let newArchiveId=null;
+  if(res.kind==='archive'){
+    // 新しいアルバムを作り、解凍した順（自然順）に入れる
+    const fid='za_'+res.token;newArchiveId=fid;
+    if(!(await dbGet('folders',fid))){const fs=await foldersSorted();await putFolders([{id:fid,name:res.albumName||'ZIPのアルバム',order:fs.length?fs[fs.length-1].order+1:0,created:Date.now()}])}
+    let order=(await imagesOf(fid)).length;
+    for(const it of items){if(!(await exists(it.id)))recs.push(rec(it,fid,order++))}
+    if(!items.length){const t=db.transaction('folders','readwrite');t.objectStore('folders').delete(fid);await txd(t)}
+  }else if(res.kind==='backup'){
+    const fs=await foldersSorted();let ord=fs.length?fs[fs.length-1].order+1:0;
+    const fmap=new Map(),newFolders=[];
+    for(const f of [...(res.folders||[])].sort((a,b)=>a.order-b.order)){
+      const id=res.token+'_'+f.id;fmap.set(f.id,id);
+      if(!(await dbGet('folders',id)))newFolders.push({id,name:f.name,order:ord++,created:Date.now()});
+    }
+    const orphanId=res.token+'_x';
+    for(const it of [...items].sort((a,b)=>a.order-b.order)){
+      let fid=fmap.get(it.folderId);
+      if(!fid){fid=orphanId;if(!fmap.has('__x')){fmap.set('__x',fid);if(!(await dbGet('folders',fid)))newFolders.push({id:fid,name:'復元したメディア',order:ord++,created:Date.now()})}}
+      if(!(await exists(it.id)))recs.push(rec(it,fid,it.order));
+    }
+    if(newFolders.length)await putFolders(newFolders);
+    // 各アルバム内で並び順を詰める
+    const byF={};recs.forEach(r=>(byF[r.folderId]=byF[r.folderId]||[]).push(r));
+    for(const fid in byF){const base=(await imagesOf(fid)).length;byF[fid].sort((a,b)=>a.order-b.order).forEach((r,i)=>r.order=base+i)}
+  }else{
+    let fid=res.folderId;
+    if(!fid||!(await dbGet('folders',fid))){
+      fid=res.token+'_f';
+      if(!(await dbGet('folders',fid))){const fs=await foldersSorted();await putFolders([{id:fid,name:'取り込んだメディア',order:fs.length?fs[fs.length-1].order+1:0,created:Date.now()}])}
+    }
+    let order=(await imagesOf(fid)).length;
+    for(const it of items){if(!(await exists(it.id)))recs.push(rec(it,fid,order++))}
+  }
+  if(recs.length)await putImages(recs);
+  ok=items.length;
+  NB.ackImport(res.token);
+  if(S.folder)await loadFolder(S.folder.id,true);else await renderHome();
+  persistRequest();
+  if(res.kind==='archive'){
+    if(newArchiveId&&items.length&&location.hash!=='#/f/'+newArchiveId)location.hash='#/f/'+newArchiveId;
+    if(interactive||fails.length||res.skippedNonMedia||res.skippedUnsafe)await showArchiveResult(res);
+    return;
+  }
+  if(interactive||fails.length)await showImportResult(ok,fails);
+}
+/* 旧版(1.0.x)の IndexedDB 内の本体をファイルへ移す。1件ずつ確定するので途中で止まっても再開できる */
+async function migrateToFiles(){
+  const metas=(await dbAll('images')).filter(m=>m.store!=='file');
+  if(!metas.length)return;
+  const b=busy('データを新しい保存形式に移行中…');
+  let failed=0;
+  const extOf=t=>({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp','image/bmp':'bmp','image/avif':'avif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'}[t]||'bin');
+  try{
+    for(let k=0;k<metas.length;k++){
+      const m=metas[k];
+      b.set(`データを移行中… ${k+1} / ${metas.length}`,k/metas.length);
+      try{
+        const file=m.id.replace(/[^A-Za-z0-9_-]/g,'_')+'.'+extOf(m.type);
+        let info;
+        if(NB.hasMedia(file))info=JSON.parse(NB.mediaInfo(file,m.type||''));
+        else{
+          const r=await dbGet('blobs',m.id);if(!r)throw new Error('no blob');
+          if(!NB.beginMediaWrite(file))throw new Error('begin');
+          const CH=3*256*1024;
+          for(let o=0;o<r.blob.size;o+=CH){
+            const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const s=fr.result;res(s.slice(s.indexOf(',')+1))};fr.onerror=()=>rej(fr.error);fr.readAsDataURL(r.blob.slice(o,o+CH))});
+            if(!NB.writeMediaChunk(b64)){NB.abortMediaWrite();throw new Error('write')}
+          }
+          info=JSON.parse(NB.endMediaWrite(m.type||''));
+        }
+        if(!info||!info.ok)throw new Error('info');
+        Object.assign(m,{store:'file',file,kind:info.kind||m.kind||'image',w:info.w||m.w,h:info.h||m.h,duration:info.duration||0,size:info.size});
+        const t=db.transaction(['images','blobs','thumbs'],'readwrite');
+        t.objectStore('images').put(m);t.objectStore('blobs').delete(m.id);t.objectStore('thumbs').delete(m.id);
+        await txd(t);revoke(TU,m.id);revoke(FU,m.id);
+      }catch(e){console.warn('migrate',m.id,e);failed++}
+    }
+  }finally{b.close()}
+  if(failed)toast(`${failed}件は移行できませんでした（これまで通り表示されます）`,4000);
+}
+
+/* ================= 並べ替え（長押しドラッグ・大量件数対応） ================= */
+// 位置判定は「グリッドの行列計算」で行い、要素の並び替えは CSS order を影響範囲だけ更新する（数千件でも軽い）
+function makeSortable(container,scroller,opt){
+  let st=null,suppressUntil=0,raf=0;
+  const items=()=>[...container.querySelectorAll(opt.item)];
+  container.addEventListener('click',e=>{if(performance.now()<suppressUntil){e.stopPropagation();e.preventDefault()}},true);
+  container.addEventListener('contextmenu',e=>e.preventDefault());
+  container.addEventListener('touchmove',e=>{if(st&&st.active)e.preventDefault()},{passive:false});
+  container.addEventListener('pointerdown',e=>{
+    if(st||(e.pointerType==='mouse'&&e.button!==0))return;
+    const it=e.target.closest(opt.item);if(!it||e.target.closest('[data-nodrag]'))return;
+    st={it,id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,active:false,mouse:e.pointerType==='mouse'};
+    if(!st.mouse)st.timer=setTimeout(begin,380);
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.id)return;
+    st.x=e.clientX;st.y=e.clientY;
+    if(!st.active){
+      if(Math.hypot(st.x-st.sx,st.y-st.sy)>(st.mouse?6:10)){if(st.mouse)begin();else{clearTimeout(st.timer);st=null}}
+      return;
+    }
+    e.preventDefault();update();
+  },{passive:false});
+  const end=e=>{if(!st||e.pointerId!==st.id)return;clearTimeout(st.timer);if(st.active)finish();st=null};
+  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+  function begin(){
+    if(!st||st.active)return;
+    if(opt.canStart&&!opt.canStart())return;
+    const L=items();
+    L.sort((a,b)=>(+a.style.order||0)-(+b.style.order||0));
+    L.forEach((x,i)=>{if(+x.style.order!==i)x.style.order=i});
+    st.active=true;st.list=L;st.cur=L.indexOf(st.it);
+    const f=L[0],x0=f.offsetLeft,y0=f.offsetTop;
+    let cols=1;while(cols<L.length&&L[cols].offsetTop===y0)cols++;
+    st.g={x0,y0,cols,sx:cols>1?L[1].offsetLeft-x0:f.offsetWidth+1,sy:L.length>cols?L[cols].offsetTop-y0:f.offsetHeight+1};
+    const it=st.it,r=it.getBoundingClientRect();
+    st.ox=st.x-r.left;st.oy=st.y-r.top;
+    const g=it.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';g.style.height=r.height+'px';
+    g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.order='';
+    document.body.appendChild(g);st.ghost=g;
+    it.classList.add('dragging-src');
+    navigator.vibrate&&navigator.vibrate(18);
+    tick();
+  }
+  const posOf=i=>({x:(i%st.g.cols)*st.g.sx,y:Math.floor(i/st.g.cols)*st.g.sy});
+  function update(){
+    st.ghost.style.left=(st.x-st.ox)+'px';st.ghost.style.top=(st.y-st.oy)+'px';
+    const cr=container.getBoundingClientRect(),g=st.g;
+    const px=st.x-cr.left-g.x0,py=st.y-cr.top-g.y0;
+    if(px<0||py<0)return;
+    const c=Math.floor(px/g.sx),r=Math.floor(py/g.sy);
+    if(c>=g.cols)return;
+    const to=Math.min(r*g.cols+c,st.list.length-1),from=st.cur;
+    if(to===from)return;
+    const L=st.list;L.splice(from,1);L.splice(to,0,st.it);st.cur=to;
+    const a=Math.min(from,to),b=Math.max(from,to),dir=to>from?1:-1;
+    // 画面内の行だけアニメーション
+    const vTop=scroller.scrollTop-container.offsetTop-g.y0,r0=Math.floor(vTop/g.sy)-1,r1=r0+Math.ceil(scroller.clientHeight/g.sy)+2;
+    for(let i=a;i<=b;i++){
+      const o=L[i];o.style.order=i;
+      if(o===st.it)continue;
+      const row=Math.floor(i/g.cols);if(row<r0||row>r1)continue;
+      const p0=posOf(i+dir),p1=posOf(i);
+      o.animate([{transform:`translate(${p0.x-p1.x}px,${p0.y-p1.y}px)`},{transform:'none'}],{duration:170,easing:'ease-out'});
+    }
+  }
+  function tick(){
+    if(!st||!st.active)return;
+    const r=scroller.getBoundingClientRect(),z=70;let v=0;
+    if(st.y<r.top+z)v=-Math.ceil((r.top+z-st.y)/5);else if(st.y>r.bottom-z)v=Math.ceil((st.y-(r.bottom-z))/5);
+    if(v){const b=scroller.scrollTop;scroller.scrollTop+=clamp(v,-22,22);if(scroller.scrollTop!==b)update()}
+    raf=requestAnimationFrame(tick);
+  }
+  function finish(){
+    cancelAnimationFrame(raf);
+    suppressUntil=performance.now()+350;
+    st.ghost.remove();st.it.classList.remove('dragging-src');
+    opt.onDrop(st.list.map(o=>o.dataset.id));
+  }
+}
+
+/* ================= アプリ状態 ================= */
+const S={folder:null,imgs:[],byId:new Map(),sel:new Set(),selMode:false,editing:false};
+
+/* ================= ホーム ================= */
+async function renderHome(){
+  const folders=await foldersSorted(),metas=await dbAll('images');
+  const cnt={},vcnt={},cover={};
+  for(const m of metas){cnt[m.folderId]=(cnt[m.folderId]||0)+1;if(isVideo(m))vcnt[m.folderId]=(vcnt[m.folderId]||0)+1;if(!cover[m.folderId]||m.order<cover[m.folderId].order)cover[m.folderId]=m}
+  const grid=$('#fgrid');grid.innerHTML='';
+  $('#hEmpty').hidden=folders.length>0;
+  $('#home').classList.toggle('editing',S.editing);
+  $('#hEdit').classList.toggle('on',S.editing);$('#hEdit').textContent=S.editing?'完了':'編集';
+  for(let i=0;i<folders.length;i++){
+    const f=folders[i];
+    const c=el('div','fcard');c.dataset.id=f.id;c.style.order=i;
+    const cv=el('div','cover','🖼️');
+    if(cover[f.id]){const u=await thumbUrl(cover[f.id]);if(u){cv.textContent='';const im=el('img');im.src=u;im.alt='';im.loading='lazy';cv.appendChild(im)}}
+    const mt=el('div','meta');const nm=el('div','nm');nm.textContent=f.name;const ct=el('div','ct');
+    ct.textContent=(cnt[f.id]||0)+'件'+(vcnt[f.id]?`（動画 ${vcnt[f.id]}）`:'');mt.append(nm,ct);
+    const ctl=el('div','ctl');ctl.dataset.nodrag='1';
+    const mk=(cls,txt,label,fn)=>{const b=el('button',cls);b.textContent=txt;b.setAttribute('aria-label',label);b.onclick=e=>{e.stopPropagation();fn()};ctl.appendChild(b)};
+    mk('','◀','前へ',()=>moveFolder(f.id,-1));
+    mk('','✎','名前を変更',()=>renameFolder(f.id));
+    mk('','▶','後ろへ',()=>moveFolder(f.id,1));
+    mk('del','🗑','削除',()=>deleteFolder(f.id));
+    c.append(cv,mt,ctl);grid.appendChild(c);
+  }
+}
+async function createFolder(){
+  const name=await dialog({title:'新しいアルバム',input:'アルバム名',value:'',ok:'作成'});
+  if(!name)return null;
+  const fs=await foldersSorted();
+  const f={id:uid(),name,order:fs.length?fs[fs.length-1].order+1:0,created:Date.now()};
+  await putFolders([f]);await renderHome();return f;
+}
+async function renameFolder(id){
+  const f=await dbGet('folders',id);
+  const name=await dialog({title:'アルバム名を変更',input:'アルバム名',value:f.name,ok:'変更'});
+  if(!name)return;f.name=name;await putFolders([f]);
+  if(S.folder&&S.folder.id===id){S.folder=f;$('#fTitle').childNodes[0].textContent=name}
+  await renderHome();
+}
+async function deleteFolder(id){
+  const f=await dbGet('folders',id);const ims=await imagesOf(id);
+  const ok=await dialog({title:`「${f.name}」を削除`,message:ims.length?`アルバムと中の ${ims.length} 件を削除します。この操作は元に戻せません。`:'このアルバムを削除します。',ok:'削除',danger:true});
+  if(!ok)return;
+  await deleteImages(ims.map(i=>i.id));
+  const t=db.transaction('folders','readwrite');t.objectStore('folders').delete(id);await txd(t);
+  toast('削除しました');
+  if(S.folder&&S.folder.id===id){S.folder=null;location.hash='#/'}else await renderHome();
+}
+async function moveFolder(id,d){
+  const fs=await foldersSorted();const i=fs.findIndex(f=>f.id===id),j=i+d;
+  if(j<0||j>=fs.length)return;
+  [fs[i],fs[j]]=[fs[j],fs[i]];fs.forEach((f,k)=>f.order=k);
+  await putFolders(fs);await renderHome();
+}
+makeSortable($('#fgrid'),$('#hScroll'),{item:'.fcard',onDrop:async ids=>{
+  const fs=await foldersSorted();const map=new Map(fs.map(f=>[f.id,f]));
+  ids.forEach((id,i)=>map.get(id).order=i);await putFolders(fs);await renderHome();
+}});
+$('#fgrid').addEventListener('click',e=>{
+  const c=e.target.closest('.fcard');if(!c||e.target.closest('.ctl'))return;
+  if(S.editing){renameFolder(c.dataset.id);return}
+  location.hash='#/f/'+c.dataset.id;
+});
+$('#hAdd').onclick=createFolder;$('#hEmptyAdd').onclick=createFolder;
+$('#hZip').onclick=()=>startArchive();$('#hEmptyZip').onclick=()=>startArchive();
+$('#hEdit').onclick=()=>{S.editing=!S.editing;renderHome()};
+$('#hMenu').onclick=async()=>{
+  let usage='';try{const e=await navigator.storage.estimate();usage=fmtSize(e.usage||0)}catch(_){}
+  const metas=await dbAll('images');const total=metas.reduce((a,m)=>a+(m.size||0),0);
+  sheet('メニュー',[
+    {label:'ZIP解凍（新しいアルバムを作る）',sub:'ZIP内の画像・動画',fn:()=>startArchive()},
+    {label:'バックアップを書き出す（ZIP）',fn:()=>exportBackup()},
+    {label:'バックアップを読み込む',fn:()=>{if(NB)NB.importBackup('bak_'+uid());else $('#zipInput').click()}},
+    {label:'保存している画像・動画',sub:`${metas.length}件 / ${fmtSize(total)}`,fn:()=>toast(NB?'本体はこの端末のアプリ専用領域に保存されています':'画像はこの端末のブラウザ内だけに保存されています',3000)},
+    ...(!NB&&usage?[{label:'ブラウザの使用容量',sub:usage}]:[])
+  ]);
+};
+
+/* ================= フォルダ（グリッド） ================= */
+let thumbIO=null;
+const cellTpl=(()=>{const c=el('div','cell','<img alt="" draggable="false" decoding="async"><div class="bd">✓</div><div class="no"></div>');return c})();
+function observeThumbs(){
+  if(thumbIO)thumbIO.disconnect();
+  // 画面に近づいたセルだけサムネを読み込む
+  thumbIO=new IntersectionObserver(ents=>{for(const e of ents){if(e.isIntersecting){thumbIO.unobserve(e.target);loadThumb(e.target)}}},{root:$('#iScroll'),rootMargin:'600px 0px'});
+  for(const c of $('#igrid').children)thumbIO.observe(c);
+}
+async function loadThumb(c){
+  const m=S.byId.get(c.dataset.id);if(!m)return;
+  const u=await thumbUrl(m);const im=c.firstChild;
+  if(u&&im&&im.getAttribute('src')!==u)im.src=u;
+}
+function makeCell(m,i){
+  const c=cellTpl.cloneNode(true);
+  c.dataset.id=m.id;c.style.order=i;
+  if(S.sel.has(m.id))c.classList.add('sel');
+  c.children[2].textContent=i+1;
+  if(isVideo(m)){c.classList.add('vid');const vb=el('div','vb');vb.textContent='▶ '+fmtDur(m.duration);c.appendChild(vb)}
+  return c;
+}
+async function loadFolder(id,keepScroll){
+  const f=await dbGet('folders',id);
+  if(!f){location.hash='#/';return}
+  S.folder=f;S.imgs=await imagesOf(id);
+  const keep=new Set(S.imgs.map(i=>i.id));S.sel=new Set([...S.sel].filter(x=>keep.has(x)));
+  const sc=$('#iScroll').scrollTop;
+  renderGrid();
+  if(keepScroll)$('#iScroll').scrollTop=sc;
+}
+function renderTitle(){
+  const t=$('#fTitle');t.textContent=S.folder.name;const sm=el('small');
+  const nv=S.imgs.filter(isVideo).length;
+  sm.textContent=S.imgs.length+'件'+(nv?`（動画 ${nv}）`:'');t.appendChild(sm);
+}
+function renderGrid(){
+  renderTitle();
+  S.byId=new Map(S.imgs.map(m=>[m.id,m]));
+  const g=$('#igrid');g.textContent='';
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<S.imgs.length;i++)frag.appendChild(makeCell(S.imgs[i],i));
+  g.appendChild(frag);
+  observeThumbs();
+  $('#iEmpty').hidden=S.imgs.length>0;
+  $('#fPlay').hidden=S.imgs.length===0;
+  updateSelUI();
+}
+/* 並び順の変更を DOM に反映（要素は作り直さない＝サムネも再読込しない） */
+function syncGridOrder(){
+  const g=$('#igrid'),map=new Map();for(const c of g.children)map.set(c.dataset.id,c);
+  const frag=document.createDocumentFragment();
+  S.imgs.forEach((m,i)=>{const c=map.get(m.id);if(!c)return;c.style.order=i;c.children[2].textContent=i+1;frag.appendChild(c)});
+  g.appendChild(frag);
+  updateSelUI();
+}
+function updateSelUI(){
+  const sc=$('#folder');sc.classList.toggle('selmode',S.selMode);
+  $('#selBar').hidden=!S.selMode;
+  sc.querySelector('.bar:not(#selBar)').hidden=S.selMode;
+  $('#fFab').hidden=S.imgs.length===0||S.selMode;
+  const n=S.sel.size;
+  $('#sTitle').textContent=n?`${n}件を選択中`:'選択してください';
+  $('#sAll').textContent=n===S.imgs.length&&n>0?'全解除':'全選択';
+  ['tTop','tUp','tDown','tEnd','tMove','tDel'].forEach(id=>$('#'+id).disabled=!n);
+  for(const c of $('#igrid').children){const on=S.sel.has(c.dataset.id);if(c.classList.contains('sel')!==on)c.classList.toggle('sel',on)}
+}
+function setSelMode(on){S.selMode=on;if(!on)S.sel.clear();updateSelUI()}
+makeSortable($('#igrid'),$('#iScroll'),{item:'.cell',onDrop:async ids=>{
+  S.imgs=ids.map(id=>S.byId.get(id)).filter(Boolean);
+  syncGridOrder();
+  await renumber(S.imgs);
+}});
+$('#igrid').addEventListener('click',e=>{
+  const c=e.target.closest('.cell');if(!c)return;
+  const id=c.dataset.id;
+  if(S.selMode){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);updateSelUI()}
+  else openViewer(S.imgs.findIndex(m=>m.id===id));
+});
+$('#fBack').onclick=()=>{location.hash='#/'};
+$('#fSel').onclick=()=>setSelMode(true);
+$('#sCancel').onclick=()=>setSelMode(false);
+$('#sAll').onclick=()=>{if(S.sel.size===S.imgs.length)S.sel.clear();else S.imgs.forEach(m=>S.sel.add(m.id));updateSelUI()};
+$('#fPlay').onclick=()=>openViewer(0);
+document.querySelectorAll('.addInput').forEach(inp=>{
+  // Androidアプリではネイティブのピッカー（画像＋動画）を使う
+  inp.addEventListener('click',e=>{if(NB){e.preventDefault();nativeAddMedia('media')}});
+  inp.addEventListener('change',()=>{const files=[...inp.files];inp.value='';if(S.folder)addFiles(files,S.folder.id)});
+});
+$('#fMenu').onclick=()=>{
+  const f=S.folder;
+  sheet(f.name,[
+    {label:'アルバム名を変更',fn:()=>renameFolder(f.id)},
+    {label:'並び順をまとめて変更…',fn:()=>sortMenu()},
+    ...(NB?[{label:'ファイルから追加（別の方法）',fn:()=>nativeAddMedia('mediaDoc')}]:[]),
+    {label:'アルバムを削除',danger:true,fn:()=>deleteFolder(f.id)}
+  ]);
+};
+function sortMenu(){
+  const by=(fn)=>async()=>{S.imgs=[...S.imgs].sort(fn);syncGridOrder();await renumber(S.imgs);toast('並び順を変更しました')};
+  sheet('並び順をまとめて変更',[
+    {label:'ファイル名順',sub:'A→Z / あ→ん',fn:by((a,b)=>collator.compare(a.name,b.name))},
+    {label:'日付が古い順',fn:by((a,b)=>a.taken-b.taken)},
+    {label:'日付が新しい順',fn:by((a,b)=>b.taken-a.taken)},
+    {label:'画像を先・動画を後に',fn:by((a,b)=>(isVideo(a)-isVideo(b))||(a.order-b.order))},
+    {label:'いまの並びを逆にする',fn:async()=>{S.imgs.reverse();syncGridOrder();await renumber(S.imgs)}}
+  ]);
+}
+async function reorderSelected(kind){
+  const a=S.imgs,sel=S.sel;
+  if(kind==='top'){S.imgs=[...a.filter(m=>sel.has(m.id)),...a.filter(m=>!sel.has(m.id))]}
+  else if(kind==='end'){S.imgs=[...a.filter(m=>!sel.has(m.id)),...a.filter(m=>sel.has(m.id))]}
+  else if(kind==='up'){for(let i=1;i<a.length;i++)if(sel.has(a[i].id)&&!sel.has(a[i-1].id))[a[i-1],a[i]]=[a[i],a[i-1]]}
+  else if(kind==='down'){for(let i=a.length-2;i>=0;i--)if(sel.has(a[i].id)&&!sel.has(a[i+1].id))[a[i+1],a[i]]=[a[i],a[i+1]]}
+  syncGridOrder();
+  await renumber(S.imgs);
+  const firstIdx=S.imgs.findIndex(m=>sel.has(m.id));
+  const first=firstIdx>=0&&$('#igrid').querySelector(`.cell[data-id="${CSS.escape(S.imgs[firstIdx].id)}"]`);
+  if(first){const sc=$('#iScroll'),r=first.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+    if(r.top<sr.top+10||r.bottom>sr.bottom-90)first.scrollIntoView({block:'center'})}
+}
+$('#tTop').onclick=()=>reorderSelected('top');$('#tEnd').onclick=()=>reorderSelected('end');
+$('#tUp').onclick=()=>reorderSelected('up');$('#tDown').onclick=()=>reorderSelected('down');
+$('#tDel').onclick=async()=>{
+  const n=S.sel.size;if(!n)return;
+  const ok=await dialog({title:`${n}件を削除`,message:'この端末から削除されます。元に戻せません。',ok:'削除',danger:true});
+  if(!ok)return;
+  await deleteImages([...S.sel]);S.imgs=S.imgs.filter(m=>!S.sel.has(m.id));S.sel.clear();
+  await renumber(S.imgs);renderGrid();toast(`${n}件を削除しました`);
+};
+async function moveToFolder(ids,thenFn){
+  const fs=(await foldersSorted()).filter(f=>f.id!==S.folder.id);
+  const items=fs.map(f=>({label:f.name,value:f.id,fn:()=>go(f.id)}));
+  items.push({label:'＋ 新しいアルバムへ',fn:async()=>{const f=await createFolder();if(f)go(f.id)}});
+  async function go(dest){
+    const metas=ids.map(id=>S.byId.get(id)).filter(Boolean);
+    const dst=await imagesOf(dest);let o=dst.length;
+    metas.forEach(m=>{m.folderId=dest;m.order=o++});
+    await putImages(metas);
+    const set=new Set(ids);
+    S.imgs=S.imgs.filter(m=>!set.has(m.id));S.sel.clear();
+    await renumber(S.imgs);renderGrid();
+    const d=await dbGet('folders',dest);toast(`${metas.length}件を「${d.name}」に移動しました`,2800);
+    thenFn&&thenFn();
+  }
+  sheet('移動先のアルバム',items);
+}
+$('#tMove').onclick=()=>moveToFolder([...S.sel]);
+
+/* ================= ビューア ================= */
+const V={open:false,idx:0,W:0,H:0,scale:1,tx:0,ty:0,anim:false,slides:[],ui:true,changed:false,video:null,seeking:false};
+const stage=$('#stage'),viewer=$('#viewer');
+for(const rel of [-1,0,1]){
+  const s=el('div','slide');const im=el('img');im.alt='';im.draggable=false;s.appendChild(im);
+  const pb=el('div','pbadge','▶');s.appendChild(pb);
+  stage.appendChild(s);
+  V.slides.push({el:s,img:im,rel,id:null});
+}
+const cur=()=>V.slides.find(s=>s.rel===0);
+const curItem=()=>S.imgs[V.idx];
+function measure(){V.W=stage.clientWidth||innerWidth;V.H=stage.clientHeight||innerHeight}
+function place(dx=0,animate=false){
+  for(const s of V.slides){
+    s.el.style.transition=animate?'transform .28s cubic-bezier(.2,.8,.2,1)':'none';
+    s.el.style.transform=`translate3d(${s.rel*V.W+dx}px,0,0)`;
+  }
+}
+function applyZoom(anim){
+  const im=cur().img;
+  im.style.transition=anim?'transform .22s ease-out':'none';
+  im.style.transform=V.scale===1&&!V.tx&&!V.ty?'':`translate3d(${V.tx}px,${V.ty}px,0) scale(${V.scale})`;
+  if(anim)setTimeout(()=>{im.style.transition='none'},240);
+}
+function resetZoom(anim){V.scale=1;V.tx=V.ty=0;applyZoom(anim)}
+function clampPan(){
+  const im=cur().img;const w=im.offsetWidth*V.scale,h=im.offsetHeight*V.scale;
+  const mx=Math.max(0,(w-V.W)/2),my=Math.max(0,(h-V.H)/2);
+  V.tx=clamp(V.tx,-mx,mx);V.ty=clamp(V.ty,-my,my);
+}
+/* 動画: 現在のスライドだけ <video> を作る（隣はポスター画像のみ。本体は先読みしない） */
+function stopVideo(){
+  const v=V.video;if(!v)return;
+  V.video=null;
+  try{v.pause()}catch(e){}
+  v.removeAttribute('src');try{v.load()}catch(e){}
+  v.remove();
+  V.slides.forEach(s=>s.el.classList.remove('playing'));
+  $('#vctl').hidden=true;
+}
+async function startVideo(){
+  stopVideo();
+  const m=curItem();if(!isVideo(m)||!V.open)return;
+  const s=cur();
+  const v=document.createElement('video');
+  v.className='vid';v.playsInline=true;v.setAttribute('playsinline','');v.preload='metadata';
+  v.poster=s.img.getAttribute('src')||'';
+  v.muted=!!V.muted;
+  s.el.appendChild(v);V.video=v;
+  const id=m.id;
+  v.addEventListener('loadeddata',()=>{if(V.video===v)s.el.classList.add('playing')});
+  v.addEventListener('timeupdate',()=>updateVBar());
+  v.addEventListener('durationchange',()=>updateVBar());
+  v.addEventListener('play',()=>updateVBar());
+  v.addEventListener('pause',()=>updateVBar());
+  v.addEventListener('ended',()=>{updateVBar();setUI(true)});
+  v.addEventListener('error',()=>{if(V.video===v){toast('この動画は再生できません（形式に未対応の可能性）',3500);s.el.classList.remove('playing')}});
+  $('#vctl').hidden=false;updateVBar();
+  v.src=await fullUrl(m);
+  if(V.video!==v||curItem()?.id!==id)return;
+  try{await v.play()}catch(e){
+    // 自動再生が拒否された場合は消音で再試行
+    if(V.video===v&&!v.muted){v.muted=true;V.muted=true;try{await v.play()}catch(_){}}
+  }
+  updateVBar();
+}
+function updateVBar(){
+  const v=V.video;if(!v)return;
+  const d=isFinite(v.duration)?v.duration:(curItem()?.duration||0)/1000;
+  if(!V.seeking)$('#vSeek').value=d?Math.round(v.currentTime/d*1000):0;
+  $('#vTime').textContent=`${fmtDur(v.currentTime*1000)} / ${fmtDur(d*1000)}`;
+  $('#vPlayBtn').textContent=v.paused?'▶':'❚❚';
+  $('#vPlayBtn').setAttribute('aria-label',v.paused?'再生':'一時停止');
+  $('#vMute').textContent=v.muted?'🔇':'🔊';
+}
+function togglePlay(){const v=V.video;if(!v)return;if(v.paused)v.play().catch(()=>{});else v.pause()}
+$('#vPlayBtn').onclick=togglePlay;
+$('#vMute').onclick=()=>{const v=V.video;if(!v)return;v.muted=!v.muted;V.muted=v.muted;updateVBar()};
+$('#vSeek').addEventListener('input',()=>{const v=V.video;if(!v)return;V.seeking=true;const d=isFinite(v.duration)?v.duration:0;if(d){v.currentTime=$('#vSeek').value/1000*d;updateVBar()}});
+$('#vSeek').addEventListener('change',()=>{V.seeking=false});
+async function fillSlides(){
+  const list=S.imgs;
+  const keep=new Set();
+  await Promise.all(V.slides.map(async s=>{
+    const i=V.idx+s.rel;const m=list[i];
+    if(!m){s.id=null;s.img.removeAttribute('src');s.el.style.visibility='hidden';return}
+    keep.add(m.id);s.el.style.visibility='visible';
+    s.el.classList.toggle('isvid',isVideo(m));
+    if(s.id===m.id)return;
+    s.id=m.id;s.el.classList.remove('playing');
+    const u=isVideo(m)?await thumbUrl(m):await fullUrl(m);
+    if(s.id===m.id)s.img.src=u;
+  }));
+  FU.forEach((u,id)=>{if(!keep.has(id)&&!V.slides.some(s=>s.id===id)){URL.revokeObjectURL(u);FU.delete(id)}});
+  updateVInfo();
+  if(isVideo(curItem())){if(!V.video||V.videoFor!==curItem().id){V.videoFor=curItem().id;startVideo()}}
+  else{V.videoFor=null;stopVideo()}
+}
+function updateVInfo(){
+  const m=S.imgs[V.idx];
+  $('#vpos').textContent=`${V.idx+1} / ${S.imgs.length}`;
+  $('#vname').textContent=m?m.name:'';
+}
+function setUI(show){V.ui=show;viewer.classList.toggle('hideui',!show)}
+async function openViewer(i){
+  if(i<0||!S.imgs.length)return;
+  viewer.hidden=false;V.open=true;V.idx=i;measure();
+  if(NB)NB.setImmersive(true);
+  $('#vbg').style.opacity=1;stage.style.transform='';
+  V.slides.forEach((s,k)=>{s.rel=k-1;s.id=null;s.img.removeAttribute('src');s.img.style.transform='';s.el.classList.remove('playing')});
+  V.scale=1;V.tx=V.ty=0;V.videoFor=null;setUI(true);place(0,false);
+  history.pushState(null,'','#/f/'+S.folder.id+'/v');
+  await fillSlides();
+}
+function closeViewer(){
+  if(!V.open)return;
+  if(location.hash.endsWith('/v'))history.back();else hideViewer();
+}
+function hideViewer(){
+  if(!V.open)return;V.open=false;
+  stopVideo();V.videoFor=null;
+  viewer.hidden=true;
+  if(NB)NB.setImmersive(false);
+  V.slides.forEach(s=>{s.img.removeAttribute('src');s.id=null});clearMap(FU);
+  if(S.folder&&V.changed){V.changed=false;renderGrid()}
+}
+function go(d){
+  const n=V.idx+d;if(V.anim||n<0||n>=S.imgs.length)return;
+  V.anim=true;
+  stopVideo();V.videoFor=null;       // スワイプで離れたら停止
+  place(-d*V.W,true);
+  setTimeout(()=>{
+    resetZoom(false);
+    V.idx=n;
+    const [p,c,nx]=[V.slides.find(s=>s.rel===-1),V.slides.find(s=>s.rel===0),V.slides.find(s=>s.rel===1)];
+    if(d>0){p.rel=1;p.id=null;c.rel=-1;nx.rel=0}else{nx.rel=-1;nx.id=null;c.rel=1;p.rel=0}
+    place(0,false);fillSlides();V.anim=false;
+  },290);
+  const m=S.imgs[n];$('#vpos').textContent=`${n+1} / ${S.imgs.length}`;$('#vname').textContent=m?m.name:'';
+}
+/* ジェスチャー（動画の上でもスワイプ可能。動画はズームなし、ダブルタップで再生/停止） */
+const P=new Map();let G=null,lastTap={t:0,x:0,y:0},tapTimer=0;
+stage.addEventListener('pointerdown',e=>{
+  if(V.anim)return;
+  try{stage.setPointerCapture(e.pointerId)}catch(_){}
+  P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(P.size===1){
+    G={mode:null,sx:e.clientX,sy:e.clientY,t:e.timeStamp,lx:e.clientX,lt:e.timeStamp,v:0,btx:V.tx,bty:V.ty,dx:0,dy:0};
+  }else if(P.size===2){
+    if(isVideo(curItem())){G={mode:'ignore'};return}
+    const [a,b]=[...P.values()];
+    G={mode:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,s0:V.scale,cx:(a.x+b.x)/2-V.W/2,cy:(a.y+b.y)/2-V.H/2,tx0:V.tx,ty0:V.ty};
+    place(0,false);
+  }
+});
+stage.addEventListener('pointermove',e=>{
+  const p=P.get(e.pointerId);if(!p||!G)return;
+  p.x=e.clientX;p.y=e.clientY;
+  if(G.mode==='pinch'&&P.size>=2){
+    const [a,b]=[...P.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y),ccx=(a.x+b.x)/2-V.W/2,ccy=(a.y+b.y)/2-V.H/2;
+    const s=clamp(G.s0*d/G.d0,.6,8),k=s/G.s0;
+    V.scale=s;V.tx=ccx-(G.cx-G.tx0)*k;V.ty=ccy-(G.cy-G.ty0)*k;applyZoom(false);return;
+  }
+  if(P.size!==1||G.mode==='ignore')return;
+  const dx=e.clientX-G.sx,dy=e.clientY-G.sy;G.dx=dx;G.dy=dy;
+  if(!G.mode){
+    if(Math.hypot(dx,dy)<8)return;
+    G.mode=V.scale>1.02?'pan':(Math.abs(dx)>Math.abs(dy)?'swipe':'dismiss');
+  }
+  if(G.mode==='pan'){V.tx=G.btx+dx;V.ty=G.bty+dy;
+    const im=cur().img,mx=Math.max(0,(im.offsetWidth*V.scale-V.W)/2),my=Math.max(0,(im.offsetHeight*V.scale-V.H)/2);
+    const over=(v,m)=>v>m?m+(v-m)*.3:v<-m?-m+(v+m)*.3:v;V.tx=over(V.tx,mx);V.ty=over(V.ty,my);applyZoom(false);
+  }else if(G.mode==='swipe'){
+    let x=dx;if((V.idx===0&&dx>0)||(V.idx===S.imgs.length-1&&dx<0))x=dx*.3;
+    const dt=e.timeStamp-G.lt;if(dt>0){G.v=(e.clientX-G.lx)/dt;}G.lx=e.clientX;G.lt=e.timeStamp;
+    place(x,false);
+  }else if(G.mode==='dismiss'){
+    const sc=1-Math.min(Math.abs(dy)/1200,.25);
+    stage.style.transform=`translate3d(0,${dy}px,0) scale(${sc})`;
+    $('#vbg').style.opacity=1-Math.min(Math.abs(dy)/350,.85);
+    if(V.ui)setUI(false);
+  }
+});
+function endPointer(e){
+  if(!P.has(e.pointerId))return;
+  P.delete(e.pointerId);
+  const g=G;if(!g)return;
+  if(g.mode==='pinch'){
+    if(P.size===1){
+      const r=[...P.values()][0];
+      if(V.scale<1.02){resetZoom(true)}else{clampPan();applyZoom(true)}
+      G={mode:V.scale>1.02?'pan':'ignore',sx:r.x,sy:r.y,btx:V.tx,bty:V.ty,t:e.timeStamp,dx:0,dy:0};
+    }else if(P.size===0){
+      if(V.scale<1.02)resetZoom(true);else{clampPan();applyZoom(true)}
+      G=null;
+    }
+    return;
+  }
+  if(P.size>0)return;
+  G=null;
+  if(g.mode==='ignore')return;
+  if(g.mode==='swipe'){
+    const dx=g.dx,v=g.v,th=V.W*.2;
+    if((dx<-th||v<-.45)&&V.idx<S.imgs.length-1)go(1);
+    else if((dx>th||v>.45)&&V.idx>0)go(-1);
+    else place(0,true);
+  }else if(g.mode==='dismiss'){
+    if(Math.abs(g.dy)>110){stage.style.transition='none';closeViewer();setTimeout(()=>{stage.style.transform=''},50)}
+    else{stage.style.transition='transform .2s';stage.style.transform='';$('#vbg').style.opacity=1;setTimeout(()=>stage.style.transition='',220);setUI(true)}
+  }else if(g.mode==='pan'){
+    clampPan();applyZoom(true);
+  }else{
+    if(e.type==='pointercancel')return;
+    const now=e.timeStamp;
+    if(now-lastTap.t<300&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<40){
+      clearTimeout(tapTimer);lastTap.t=0;
+      if(isVideo(curItem())){togglePlay();return}
+      if(V.scale>1.05)resetZoom(true);
+      else{const s=2.6,cx=e.clientX-V.W/2,cy=e.clientY-V.H/2;V.scale=s;V.tx=cx-cx*s;V.ty=cy-cy*s;clampPan();applyZoom(true)}
+    }else{
+      lastTap={t:now,x:e.clientX,y:e.clientY};
+      clearTimeout(tapTimer);tapTimer=setTimeout(()=>setUI(!V.ui),260);
+    }
+  }
+}
+stage.addEventListener('pointerup',endPointer);stage.addEventListener('pointercancel',endPointer);
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('resize',()=>{if(V.open){measure();place(0,false);resetZoom(false)}});
+window.addEventListener('keydown',e=>{
+  if(!V.open)return;
+  if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key==='Escape')closeViewer();
+  else if(e.key===' '&&V.video){e.preventDefault();togglePlay()}
+});
+$('#vClose').onclick=closeViewer;
+async function viewerRefreshAfterChange(){
+  V.changed=true;
+  if(!S.imgs.length){closeViewer();return}
+  stopVideo();V.videoFor=null;
+  V.idx=Math.min(V.idx,S.imgs.length-1);V.slides.forEach(s=>s.id=null);resetZoom(false);await fillSlides();
+}
+$('#vMore').onclick=()=>{
+  const m=S.imgs[V.idx];if(!m)return;
+  sheet(m.name,[
+    {label:'別のアルバムへ移動',fn:()=>moveToFolder([m.id],viewerRefreshAfterChange)},
+    {label:isVideo(m)?'この動画を削除':'この画像を削除',danger:true,fn:async()=>{
+      const ok=await dialog({title:isVideo(m)?'この動画を削除':'この画像を削除',message:m.name,ok:'削除',danger:true});if(!ok)return;
+      if(V.video)stopVideo();
+      await deleteImages([m.id]);S.imgs=S.imgs.filter(x=>x.id!==m.id);S.byId.delete(m.id);await renumber(S.imgs);
+      await viewerRefreshAfterChange();toast('削除しました');
+    }}
+  ]);
+};
+
+/* ================= バックアップ ================= */
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32Update(c,u8){for(let i=0;i<u8.length;i++)c=crcT[(c^u8[i])&255]^(c>>>8);return c}
+async function crcOfBlob(b){let c=-1;const CH=4*1048576;for(let o=0;o<b.size;o+=CH)c=crc32Update(c,new Uint8Array(await b.slice(o,o+CH).arrayBuffer()));return (c^-1)>>>0}
+async function buildZip(entries,onProg){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(let k=0;k<entries.length;k++){
+    const e=entries[k];onProg&&onProg(k,entries.length);
+    const crc=await crcOfBlob(e.blob),nb=enc.encode(e.name),size=e.blob.size;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,size,true);lh.setUint32(22,size,true);lh.setUint16(26,nb.length,true);lh.setUint16(28,0,true);
+    parts.push(lh.buffer,nb,e.blob);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,0,true);ch.setUint16(14,0x21,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,size,true);ch.setUint32(24,size,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+    cen.push(ch.buffer,nb);
+    off+=30+nb.length+size;
+  }
+  const cenSize=cen.reduce((a,b)=>a+(b.byteLength||b.length),0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,cenSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,end.buffer],{type:'application/zip'});
+}
+async function readZip(file){
+  const tail=new DataView(await file.slice(Math.max(0,file.size-66000)).arrayBuffer());
+  let p=-1;for(let i=tail.byteLength-22;i>=0;i--){if(tail.getUint32(i,true)===0x06054b50){p=i;break}}
+  if(p<0)throw new Error('ZIPではありません');
+  const n=tail.getUint16(p+10,true),cs=tail.getUint32(p+12,true),co=tail.getUint32(p+16,true);
+  const cd=new DataView(await file.slice(co,co+cs).arrayBuffer());const dec=new TextDecoder();
+  const out=new Map();let q=0;
+  for(let k=0;k<n;k++){
+    if(cd.getUint32(q,true)!==0x02014b50)throw new Error('壊れたZIPです');
+    const method=cd.getUint16(q+10,true),csz=cd.getUint32(q+20,true),nl=cd.getUint16(q+28,true),xl=cd.getUint16(q+30,true),cl=cd.getUint16(q+32,true),lo=cd.getUint32(q+42,true);
+    const name=dec.decode(new Uint8Array(cd.buffer,q+46,nl));
+    out.set(name,{method,csz,lo});q+=46+nl+xl+cl;
+  }
+  const get=async(name,type)=>{
+    const e=out.get(name);if(!e)return null;
+    const lh=new DataView(await file.slice(e.lo,e.lo+30).arrayBuffer());
+    const ds=e.lo+30+lh.getUint16(26,true)+lh.getUint16(28,true);
+    let b=file.slice(ds,ds+e.csz,type);
+    if(e.method===8){
+      if(typeof DecompressionStream==='undefined')throw new Error('この形式のZIPは読めません');
+      b=await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();b=b.slice(0,b.size,type);
+    }else if(e.method!==0)throw new Error('未対応のZIPです');
+    return b;
+  };
+  return {get,names:[...out.keys()]};
+}
+const backupName=()=>{const d=new Date();return `album-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.zip`};
+let EXP=null;
+window.__nativeExportProgress=function(frac){if(EXP)EXP.set(`バックアップを保存中… ${Math.round(frac*100)}%`,frac)};
+window.__nativeExportDone=function(r){
+  if(EXP){EXP.close();EXP=null}
+  if(r&&r.ok)dialog({title:'保存しました',message:r.where,ok:'OK',single:true});
+  else toast('保存に失敗しました（'+(FAIL_TEXT[r&&r.err]||(r&&r.err)||'不明なエラー')+'）',4500);
+};
+async function exportBackup(){
+  const folders=await foldersSorted(),metas=await dbAll('images');
+  if(!metas.length&&!folders.length){toast('書き出すデータがありません');return}
+  const total=metas.reduce((a,m)=>a+(m.size||0),0);
+  if(NB){
+    // 本体はネイティブがファイルから直接 ZIP に書く（JS を通さない）
+    const files=metas.filter(m=>m.store==='file');
+    const ok=await dialog({title:'バックアップを書き出す',message:`${files.length}件 / 約${fmtSize(total)}\n「保存」を押すと「ダウンロード」フォルダに ZIP で保存します。`+(metas.length>files.length?`\n（移行できていない ${metas.length-files.length} 件は含まれません）`:''),ok:'保存'});
+    if(!ok)return;
+    const manifest={app:'album-viewer',version:2,exported:new Date().toISOString(),folders,
+      images:files.map(m=>({id:m.id,folderId:m.folderId,order:m.order,name:m.name,type:m.type,kind:m.kind||'image',w:m.w,h:m.h,duration:m.duration||0,size:m.size,added:m.added,taken:m.taken,src:m.file}))};
+    EXP=busy('バックアップを保存中…');
+    try{NB.exportBackup(JSON.stringify(manifest),backupName())}catch(e){EXP.close();EXP=null;toast('保存に失敗しました',4000)}
+    return;
+  }
+  const b=busy('バックアップを作成中…');
+  try{
+    const extOf=t=>({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp','image/avif':'avif','image/heic':'heic','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'}[t]||'bin');
+    const entries=[],list=[];
+    for(const m of metas){const r=await dbGet('blobs',m.id);if(!r)continue;const file=`images/${m.id}.${extOf(m.type)}`;entries.push({name:file,blob:r.blob});list.push({...m,store:undefined,file})}
+    entries.unshift({name:'backup.json',blob:new Blob([JSON.stringify({app:'album-viewer',version:2,exported:new Date().toISOString(),folders,images:list})],{type:'application/json'})});
+    const zip=await buildZip(entries,(i,n)=>b.set(`バックアップを作成中… ${i} / ${n}`,i/n));
+    b.close();
+    const fname=backupName();
+    const f=new File([zip],fname,{type:'application/zip'});
+    const ok=await dialog({title:'バックアップができました',message:`${list.length}件 / ${fmtSize(zip.size)}\n「保存」を押して、ファイルアプリやクラウドなどに保存してください。`,ok:'保存'});
+    if(!ok)return;
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:fname});return}catch(e){if(e.name==='AbortError')return}
+    }
+    const a=el('a');a.href=URL.createObjectURL(zip);a.download=fname;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  }catch(e){b.close();console.error(e);toast('バックアップに失敗しました: '+e.message,4000)}
+}
+/* Web版のバックアップ読み込み */
+async function importBackup(file){
+  const b=busy('バックアップを読み込み中…');
+  let n=0;const fails=[];
+  try{
+    const z=await readZip(file);
+    const jb=await z.get('backup.json','application/json');if(!jb)throw new Error('backup.json がありません');
+    const data=JSON.parse(await jb.text());
+    if(data.app!=='album-viewer')throw new Error('このアプリのバックアップではありません');
+    const fs=await foldersSorted();let ord=fs.length?fs[fs.length-1].order+1:0;
+    const fmap=new Map();
+    for(const f of data.folders.sort((a,c)=>a.order-c.order)){fmap.set(f.id,{id:uid(),name:f.name,order:ord++,created:Date.now()})}
+    await putFolders([...fmap.values()]);
+    const total=data.images.length;
+    for(const m of data.images.sort((a,c)=>a.order-c.order)){
+      b.set(`読み込み中… ${n+fails.length+1} / ${total}`,(n+fails.length)/total);
+      try{
+        const blob=await z.get(m.file,m.type);if(!blob||!fmap.has(m.folderId))throw new Error('read');
+        const bb=new Blob([await blob.arrayBuffer()],{type:m.type});
+        const video=m.kind==='video'||(m.type||'').startsWith('video/');
+        const r=video?await makeVideoThumb(bb):await makeThumb(bb);const id=uid()+n;
+        const t=db.transaction(['images','thumbs','blobs'],'readwrite');
+        t.objectStore('images').put({...m,id,folderId:fmap.get(m.folderId).id,file:undefined,src:undefined,store:'idb',kind:video?'video':'image',w:r.w,h:r.h,duration:r.duration||0});
+        t.objectStore('thumbs').put({id,blob:r.thumb});t.objectStore('blobs').put({id,blob:bb});
+        await txd(t);n++;
+      }catch(e){fails.push({name:m.name,why:'read'})}
+    }
+    b.close();await renderHome();await showImportResult(n,fails);
+  }catch(e){b.close();console.error(e);toast('読み込みに失敗しました: '+e.message,4000)}
+}
+$('#zipInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBackup(f)});
+
+
+/* ================= ZIP解凍（新しいアルバムを作ってそこへ） ================= */
+// バックアップZIP（メニューの「バックアップを読み込む」）とは別の機能。一般のZIP内の画像・動画を新しいアルバムに入れる。
+const ARC_ERR={
+  notzip:'ZIPファイルではありません',
+  corrupt:'ZIPが壊れているか、読み込めませんでした',
+  password:'パスワード付きのZIPには対応していません',
+  nomedia:'ZIPの中に画像・動画が見つかりませんでした',
+  isbackup:'これはこのアプリのバックアップZIPです。メニューの「バックアップを読み込む」を使ってください',
+  unsupported:'この圧縮方式のZIPには対応していません',
+  space:'端末の空き容量が足りません',
+  read:'ファイルの読み取りに失敗しました'
+};
+Object.assign(FAIL_TEXT,{password:'パスワード付きのため読めませんでした',corrupt:'データが壊れていました',unsupported:'圧縮方式に対応していません'});
+let ARC=null;   // 選択中 {token,file}
+function startArchive(){
+  if(NB&&typeof NB.pickArchive==='function'){
+    const token='zip_'+uid();ARC={token};
+    try{NB.pickArchive(token)}catch(e){ARC=null;toast('ファイル選択を開けませんでした',3000)}
+  }else if(NB){toast('このアプリを更新すると使えます',3000)}
+  else toast('ZIP解凍はAndroidアプリで使えます',3500);
+}
+window.__nativeArchivePicked=function(info){
+  if(typeof info==='string')info=JSON.parse(info);
+  if(!ARC||ARC.token!==info.token)ARC={token:info.token};
+  if(info.cancel){ARC=null;return}
+  if(info.error){ARC=null;toast(ARC_ERR[info.error]||ARC_ERR.read,4500);return}
+  arcAskName(info,null);
+};
+async function arcAskName(info,z){
+  const vids=info.videos||0;
+  let msg='画像・動画 '+info.count+'件'+(vids?'（動画 '+vids+'）':'')+' を、新しいアルバムに解凍します。';
+  if(info.skippedNonMedia)msg+='\n画像・動画以外の '+info.skippedNonMedia+'件は取り込みません。';
+  if(info.encrypted)msg+='\nパスワード付きの '+info.encrypted+'件は取り込めません。';
+  const name=await dialog({title:'ZIP解凍：新しいアルバム',message:msg,input:'アルバム名',value:info.name||'ZIPのアルバム',ok:'解凍'});
+  if(!name){ARC=null;if(NB&&NB.cancelArchive)NB.cancelArchive(info.token);return}
+  if(NB){
+    if(IMP)IMP.busy.close();IMP={token:info.token,n:-1,busy:busy('解凍中…')};
+    try{NB.extractArchive(info.token,name)}catch(e){IMP.busy.close();IMP=null;toast('解凍を開始できませんでした',3000)}
+  }else toast('ZIP解凍はAndroidアプリで使えます',3500);
+  ARC=null;
+}
+async function showArchiveResult(res){
+  const ok=(res.items||[]).length,fails=res.fails||[];
+  const lines=[];
+  if(res.skippedNonMedia)lines.push('・画像・動画以外：'+res.skippedNonMedia+'件');
+  if(res.skippedUnsafe)lines.push('・安全でないパス：'+res.skippedUnsafe+'件');
+  if(fails.length){
+    const by={};fails.forEach(f=>(by[f.why]=by[f.why]||[]).push(f.name));
+    Object.keys(by).forEach(k=>lines.push('・'+(FAIL_TEXT[k]||FAIL_TEXT.read)+'：'+by[k].length+'件\n   '+by[k].slice(0,3).join(', ')+(by[k].length>3?' ほか':'')));
+  }
+  if(lines.length)await dialog({title:'「'+res.albumName+'」に '+ok+'件を解凍しました',message:'取り込まなかったファイル\n'+lines.join('\n'),ok:'OK',single:true});
+  else toast('「'+res.albumName+'」に '+ok+'件を解凍しました',3500);
+}
+/* ================= ルーティング ================= */
+async function route(){
+  const h=location.hash||'#/';
+  const m=h.match(/^#\/f\/([^/]+)(\/v)?$/);
+  if(!m){
+    if(V.open)hideViewer();
+    S.folder=null;setSelMode(false);clearMap(TU);
+    if(thumbIO){thumbIO.disconnect();thumbIO=null}
+    $('#igrid').textContent='';
+    $('#folder').hidden=true;$('#home').hidden=false;await renderHome();return;
+  }
+  const fid=m[1];
+  if(m[2]){
+    if(!V.open){history.replaceState(null,'','#/f/'+fid)}
+    return;
+  }
+  if(V.open){hideViewer();$('#home').hidden=true;$('#folder').hidden=false;return}
+  $('#home').hidden=true;$('#folder').hidden=false;
+  if(!S.folder||S.folder.id!==fid){setSelMode(false);clearMap(TU);S.sel.clear();$('#iScroll').scrollTop=0;await loadFolder(fid)}
+  else await loadFolder(fid,true);
+}
+window.addEventListener('hashchange',route);
+
+/* ================= 戻る操作（Androidアプリの戻るボタンから呼ばれる） ================= */
+window.__appBack=function(){
+  const bgs=document.querySelectorAll('.modal-bg');
+  if(bgs.length){bgs[bgs.length-1].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true}
+  if(document.querySelector('.busy'))return true;
+  if(V.open){closeViewer();return true}
+  if(S.selMode){setSelMode(false);return true}
+  if(!$('#home').hidden&&S.editing){S.editing=false;renderHome();return true}
+  if(!$('#folder').hidden){location.hash='#/';return true}
+  return false;
+};
+
+/* ================= 起動 ================= */
+(async()=>{
+  try{db=await openDB()}catch(e){
+    document.body.innerHTML='<div class="empty"><b>⚠️</b>この環境ではデータを保存できません。<br>プライベートブラウズを解除してください。</div>';return;
+  }
+  if(!location.hash.match(/^#\/f\/[^/]+$/))history.replaceState(null,'','#/');
+  if(NB){
+    try{await migrateToFiles()}catch(e){console.error('migrate',e)}
+    // 前回反映できなかった取り込み結果（アプリ再起動など）を反映
+    try{const pend=JSON.parse(NB.listPending()||'[]');for(const r of pend)await applyPending(r,false)}catch(e){console.error('pending',e)}
+    try{if(NB.pendingArchive){const pa=NB.pendingArchive();if(pa){const info=JSON.parse(pa);ARC={token:info.token};arcAskName(info,null)}}}catch(e){console.error('pendingArchive',e)}
+  }
+  await route();
+  if(!NB&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>

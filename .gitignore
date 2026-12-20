@@ -1,0 +1,29 @@
+# Gradle / IDE
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.DS_Store
+
+# ビルド成果物
+*.apk
+*.aab
+*.ap_
+*.idsig
+
+# 署名鍵とパスワード（絶対にコミットしない）
+keystore/
+signing/
+*.keystore
+*.jks
+keystore.properties
+
+# Python（E2E テスト用）
+**/__pycache__/
+*.py[cod]
+.venv/
+pwvenv/
